@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Projects by David McInnis. The SO-101 arm log is the only write-up so far.">
+  <meta name="description" content="Projects by David McInnis. Write-ups so far: the SO-101 arm log and StableSat.">
   <title>Projects — David McInnis</title>
   <link rel="stylesheet" href="/css/style.css">
 </head>
@@ -18,14 +18,20 @@
   </header>
   <main>
     <h1>Projects</h1>
-    <p class="lede">Write-ups of hardware and research. One page so far.</p>
+    <p class="lede">Write-ups of hardware and research. Two pages so far.</p>
     <ul class="project-list">
       <li>
         <h2>
           <a href="/projects/so-101/">SO-101 leader/follower arms</a>
           <span class="status">In progress</span>
         </h2>
-        <p>Two SO-101 arms in a LeRobot-style leader/follower setup. Teleoperation works. A sim model is training; real episodes and a fine-tuned policy come after that.</p>
+        <p>Two SO-101 arms in a LeRobot-style leader/follower setup. Teleoperation works. Three pi0.5 fine-tunes have placement numbers in sim; the real-arm test is still preliminary.</p>
+      </li>
+      <li>
+        <h2>
+          <a href="/projects/stable-sat/">StableSat: 6U CubeSat attitude control</a>
+        </h2>
+        <p>PID, a decoupled LQR, and a PPO policy for pointing a 6U CubeSat with reaction wheels. Over 100 random slews, PID had the shortest mean convergence time, and the learned policy used less integrated torque.</p>
       </li>
     </ul>
     <section class="later" aria-labelledby="later-heading">
@@ -36,10 +42,9 @@
         <li>Hydroponics</li>
         <li>M-ACT</li>
         <li>StratoSat</li>
-        <li>StableSat</li>
         <li>Papers</li>
       </ul>
-      <p>M-ACT, StratoSat, and StableSat are summarized on the <a href="/resume/">resume</a> until they have project pages.</p>
+      <p>M-ACT and StratoSat are summarized on the <a href="/resume/">resume</a> until they have project pages.</p>
     </section>
   </main>
 </body>

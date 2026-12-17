@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="In-progress log of two SO-101 leader/follower arms: teleoperation works, a sim model is training, and real episodes are next.">
+  <meta name="description" content="SO-101 leader/follower arms: teleoperation works, and pi0.5 fine-tunes on sim, real, and both have early placement numbers.">
   <title>SO-101 arms — David McInnis</title>
   <link rel="stylesheet" href="/css/style.css">
 </head>
@@ -20,8 +20,8 @@
     <p class="crumb"><a href="/projects/">Projects</a> / SO-101</p>
     <p class="kicker">Project log</p>
     <h1>SO-101 leader/follower arms <span class="status">In progress</span></h1>
-    <p class="lede">I built two SO-101 arms and run them as a LeRobot-style leader/follower pair. They teleoperate. I am training a model in simulation, then I will collect episodes on a simple task and fine-tune a policy. The point of that order is to look at the sim-to-real gap.</p>
-    <p class="muted">As of October 2026. No results to report yet.</p>
+    <p class="lede">I built two SO-101 arms and run them as a LeRobot-style leader/follower pair. They teleoperate. I fine-tuned a pi0.5 policy three ways on a block-placing task, then compared them in simulation and on the real arm. The point is the sim-to-real gap.</p>
+    <p class="muted">As of December 2026.</p>
 
     <h2>What the rig is</h2>
     <p>The <a href="https://huggingface.co/docs/lerobot/so101">SO-101</a> is an open-source arm from The Robot Studio, meant to be used with Hugging Face LeRobot. In the usual leader/follower setup, one arm is moved by hand and the other tracks it. That is the setup here, and teleoperation is working.</p>
@@ -31,7 +31,7 @@
     <section class="log-entry" aria-labelledby="teleop-heading">
       <h2 id="teleop-heading">Both arms teleoperate</h2>
       <p class="when">Done</p>
-      <p>Both arms are built. Moving the leader moves the follower. That is the whole result so far: the pair runs, and I can drive the follower from the leader.</p>
+      <p>Both arms are built. Moving the leader moves the follower.</p>
       <figure class="placeholder">
         <figcaption>
           <span class="placeholder-label">Photo placeholder</span>
@@ -47,25 +47,25 @@
     </section>
 
     <section class="log-entry" aria-labelledby="sim-heading">
-      <h2 id="sim-heading">A sim model is training</h2>
-      <p class="when">In progress</p>
-      <p>Training is underway in simulation. There is no loss curve, success rate, checkpoint, or comparison to post here. This entry gets numbers only after a run is actually worth quoting.</p>
+      <h2 id="sim-heading">Sim demos are recorded</h2>
+      <p class="when">Done</p>
+      <p>1,000 MuJoCo demos of the place task are recorded. The fine-tunes and the placement counts are in Results. No loss curve is posted here.</p>
       <figure class="placeholder">
         <figcaption>
           <span class="placeholder-label">Figure placeholder</span>
-          Sim training, once there is something to show. No figure yet.
+          Sim training. No figure yet.
         </figcaption>
       </figure>
     </section>
 
     <section class="log-entry" aria-labelledby="real-heading">
-      <h2 id="real-heading">Episodes, then a fine-tune</h2>
-      <p class="when">Not started</p>
-      <p>After the sim model, the next step is to collect episodes on a simple task and fine-tune a policy on that data. The task is not named here yet. No episodes have been logged, and no fine-tuned policy exists.</p>
+      <h2 id="real-heading">Real teleop demos</h2>
+      <p class="when">Done</p>
+      <p>100 real teleop demos are in the training set. A scored run on the arm is in Results. It stopped early, and the wrist did not start in the pose the policies trained on.</p>
       <figure class="placeholder">
         <figcaption>
           <span class="placeholder-label">Video placeholder</span>
-          Real-task episodes or a policy rollout, when either exists. Nothing recorded yet.
+          A real-task episode or a policy rollout. Nothing posted yet.
         </figcaption>
       </figure>
     </section>
@@ -73,7 +73,15 @@
     <section class="log-entry" aria-labelledby="gap-heading">
       <h2 id="gap-heading">Sim-to-real</h2>
       <p class="when">Open</p>
-      <p>I am exploring the gap between the sim model and the real arms: what transfers, and what does not. There is no comparison yet, so there is no finding. Notes go in this section when both sides have something to compare.</p>
+      <p>The comparison is in Results. Sim-only places well in sim and placed nothing on the arm in this run. The mixed policy is worse in sim and was the only one that placed a block on the arm. The run is too small, and too tangled with the start pose, to treat that as a measured gap.</p>
+    </section>
+
+    <section class="log-entry" aria-labelledby="results-heading">
+      <h2 id="results-heading">Results</h2>
+      <p class="when">December 2026</p>
+      <p>pi0.5 was LoRA fine-tuned three ways, all from the same base: SIM on 1,000 MuJoCo sim demos, REAL on 100 real teleop demos, and SIM+REAL on both. On 100 held-out sim layouts, from the rest pose, placements after 8,000 steps were SIM 77, SIM+REAL 34, and REAL 0.</p>
+      <p>On the real arm the policies were interleaved and scored blind. Only SIM+REAL placed a block: 3 of 10. That count is preliminary. The run stopped at 10 layouts, and the 95% interval is 11–60%. Every trial also started with the wrist rolled far from the training pose, so this is not a clean test from rest.</p>
+      <p>Replaying those real start poses in sim showed the start pose alone opens a gap. From those poses, SIM placed 14 of 100. A short fine-tune on sim demos from that wider start range (v5_wide) raised that to 27 of 100 (p = 0.024). From rest, v5_wide placed 74 against SIM’s 77, which is not a clear change (p = 0.65). Each layout was run once, and the policy samples its actions, so a few placements either way is noise.</p>
     </section>
   </main>
 </body>
