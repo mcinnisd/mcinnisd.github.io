@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="StableSat compared PID, LQR, and a PPO policy for attitude control of a 6U CubeSat with reaction wheels.">
+  <title>StableSat — David McInnis</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="name" href="/">David McInnis</a>
+    <nav aria-label="Primary">
+      <a href="/projects/">Projects</a>
+      <a href="/resume/">Resume</a>
+      <a href="https://github.com/mcinnisd">GitHub</a>
+    </nav>
+  </header>
+  <main>
+    <p class="crumb"><a href="/projects/">Projects</a> / StableSat</p>
+    <p class="kicker">Graduate research project, University of Michigan (April 2025)</p>
+    <h1>StableSat: attitude control of a 6U CubeSat</h1>
+    <p class="lede">I compared three controllers for pointing a 6U CubeSat from an arbitrary initial orientation to the identity attitude: PID, a decoupled LQR, and a model-free PPO policy. All three ran on the same nonlinear rigid-body simulation, with reaction-wheel torque as the only applied moment.</p>
+
+    <h2>Problem and setup</h2>
+    <p>The spacecraft is a 6U CubeSat, 10 × 20 × 30 cm, with mass 10 kg. Its principal moments of inertia are J = diag(0.108, 0.083, 0.042) kg·m². Three Blue Canyon Technologies RWP100 reaction wheels are mounted on orthogonal axes. Each wheel commands at most 7 mN·m, stores 0.10 N·m·s of angular momentum, and has a mass of 0.33 kg.</p>
+    <p>The bus is a rigid body. Gravity-gradient, aerodynamic, and magnetic disturbances are left out, and so are structural flexing and sensor noise. Euler’s equation is J ω̇ = −ω × (Jω) + τ, where τ is the moment the wheels apply to the bus. Attitude is a unit quaternion, so the kinematics do not pass through a singularity. Commanded torque is saturated on each axis at ±7 mN·m. The wheel accelerates as τ<sub>c</sub> / I<sub>w</sub>, and the bus feels the opposite moment.</p>
+    <p>The coupled dynamics are integrated with fixed-step fourth-order Runge–Kutta. The quaternion step uses the exponential map, restores unit norm, and flips sign when the scalar part is negative, which blocks the unwinding jump. The simulator is an OpenAI Gym environment. The observation is six numbers: ZYX Euler angles and the three body rates. The action is the three torque commands, each in [−7 mN·m, 7 mN·m].</p>
+    <p>Two scores matter for the comparison. Convergence time t<sub>c</sub> is the elapsed time until the attitude error falls below 0.5° and the body-rate magnitude is under 0.25 rad/s. Integrated torque, ∫ ‖τ(t)‖ dt from 0 to t<sub>c</sub>, is the stand-in for reaction-wheel energy.</p>
+
+    <h2>Three controllers</h2>
+    <p>All three respect the RWP100 torque and momentum limits. The wheels are identical and orthogonal, so each axis uses the same saturation.</p>
+    <p>The attitude error quaternion is q<sub>e</sub> = q<sub>d</sub> ⊗ q⁻¹, the rotation from the current attitude to the desired one. The same error is written as a rotation vector e<sub>R</sub> from the current and desired rotation matrices. The desired attitude here is the identity.</p>
+    <h3>PID</h3>
+    <p>The PID law was tuned with an ultimate-gain experiment. On each axis the commanded torque is −K<sub>P</sub> e<sub>R,i</sub> − K<sub>D</sub> ω<sub>i</sub> − K<sub>I</sub> ∫ e<sub>R,i</sub> dσ, with K<sub>P</sub> = 24, K<sub>D</sub> = 42, and K<sub>I</sub> = 0.50. Those gains are shared across axes even though the inertias are not. The proportional term reacts to pointing error, the derivative term damps rate, and the integral term is there to remove steady-state error.</p>
+    <h3>LQR</h3>
+    <p>The LQR design is decoupled by axis and linearized about zero error, so each axis is θ̇<sub>i</sub> = ω<sub>i</sub> and ω̇<sub>i</sub> = τ<sub>i</sub> / J<sub>i</sub>. The cost uses Q = diag(10, 10) and R = 100. Gains come from the continuous-time Riccati equation, and they differ by axis because the inertias differ. The linear design is critically damped. It needs an accurate inertia, and the gains are solved rather than tuned by hand.</p>
+    <h3>PPO</h3>
+    <p>The third controller is a model-free policy trained with proximal policy optimization in Stable-Baselines3. It is there to get a control law without manual gain tuning, with the trade between slew time and wheel effort set by the reward. At run time the network maps the observed state directly to torque.</p>
+
+    <h2>Reward and training</h2>
+    <p>Training uses that same Gym environment. The observation vector is Euler angles in degrees and body rates in rad/s. An episode ends when ‖e<sub>R</sub>‖ &lt; 0.5° and ‖ω‖ &lt; 0.25 rad/s have both held for one second, or when simulated time reaches 50 s.</p>
+    <p>The reward at each step pays for a drop in attitude error and charges for time, spin, and torque:</p>
+    <p>r = Δe − γ<sub>t</sub> t − γ<sub>ω</sub> ‖ω‖² − γ<sub>τ</sub> ‖τ‖²</p>
+    <p>Δe is the decrease in the attitude-error norm since the previous step. The coefficients are γ<sub>t</sub> = 0.05, γ<sub>ω</sub> = 1.0, and γ<sub>τ</sub> = 1.0. Rewarding the decrease, rather than the absolute error, still gives a signal from a large initial attitude. The quadratic rate and torque penalties favor smoother, lower-power commands. The linear time penalty keeps the policy from lingering near the goal to collect tiny improvements. If the success condition holds for one second, a terminal bonus of 1000 is added and the episode ends.</p>
+    <p>The policy network is a three-layer MLP with widths 256, 256, and 128, and ReLU activations. VecNormalize holds observations at zero mean and unit variance. VecCheckNan aborts a run if a numerical instability shows up. Stable-Baselines3 PPO was trained for 1.0 × 10⁷ environment steps, about 3 hours on an Apple M1 Pro, with these settings:</p>
+    <ul>
+      <li>Learning rate 5 × 10⁻⁴, Adam</li>
+      <li>Rollout length 1024</li>
+      <li>Discount factor γ = 0.99</li>
+      <li>GAE λ = 0.95</li>
+      <li>Clip range ε = 0.20</li>
+      <li>Batch size 256</li>
+      <li>Entropy coefficient 0.0 (no explicit exploration bonus)</li>
+    </ul>
+    <p>Episodes started from a quaternion drawn uniformly on the 3-sphere and a body rate drawn uniformly from (−π, π) on each axis. The current policy collected 1024 steps, then Adam updated the network. Checkpoints were saved every 10⁴ steps. The normalization statistics stay with the policy so evaluation is a single forward pass.</p>
+
+    <h2>Monte Carlo results</h2>
+    <p>Each controller flew N = 100 random initial attitudes. Figures are mean ± standard deviation. Total torque is the integrated-torque score from the study.</p>
+    <ul>
+      <li>PID: convergence time 33.70 ± 11.14 s, total torque 11.13 ± 2.69</li>
+      <li>LQR: convergence time 35.23 ± 10.60 s, total torque 10.64 ± 2.14</li>
+      <li>RL: convergence time 45.50 ± 8.98 s, total torque 10.10 ± 2.39</li>
+    </ul>
+    <p>Runs that had not met the convergence test were stopped at 50 s, the same horizon used in RL training. For every controller, some initial orientations did not converge inside that cap.</p>
+    <p>PID had the shortest mean convergence time. LQR trailed by approximately 2 s. The RL policy lagged by approximately 10 s on average and used 5–10% less integrated torque. The conclusion states that gap as 12% less integrated torque on average, with RL torque within one standard deviation of the classical controllers. A few RL trials were faster, or used less torque, than either PID or LQR.</p>
+    <p>Mean RL convergence time against training steps n follows t<sub>c</sub> = −6.44×10⁻¹⁴ n² + 4.24×10⁻⁷ n + 49.8. The fit sits high at the early checkpoints because non-convergent episodes are recorded as 50 s. The curve still trends down, and the fit predicts that training past 10⁸ steps would close the time gap to the classical controllers.</p>
+    <p>One deterministic slew, from the Euler attitude ⟨45°, 45°, 45°⟩ to the identity, shows the same pattern. The PID and LQR traces are close, and LQR takes slightly longer. The RL attitude error falls monotonically, with small oscillations. PID and LQR each show a brief bounce at an error of 180°.</p>
+
+    <h2>Takeaways and limitations</h2>
+    <p>PID is the fastest of the three at driving a random attitude to the identity: 33.70 ± 11.14 s. Decoupled LQR is close behind, with slightly lower torque and one additional overshoot cycle on the example slew. After 3 hours on a laptop CPU, the PPO policy is approximately 10 s slower on average, at 45.50 ± 8.98 s, and already matches classical torque within one standard deviation. The reward can be reweighted if a later run should spend less wheel torque and take longer, or the reverse. Once trained, the policy is one forward pass of a small network, on the order of 10⁴ multiply-accumulates. All three controllers steered the spacecraft from arbitrary orientations to the identity attitude.</p>
+    <p>The 180° bounce on the classical slews is attributed to quaternion sign ambiguity. Keeping a positive scalar component reduced that overshoot and did not eliminate it. The suggested correction is to write the classical error in quaternion form instead of the Euler-angle proxy used to push the scalar part the right way. The RL policy sometimes failed to converge near the 50 s cap; that is put down to the short training run rather than to PPO itself. The model also omits external torques, structural flexing, and sensor noise, so these times do not include them. LQR still needs the inertia to be right, and the PID gains are not specialized to each axis.</p>
+    <p>Directions stated for later work are longer PPO training or an off-policy method such as TD3 or SAC, a four-wheel pyramid to see whether a policy uses the extra wheel, a reaction-wheel power model in the reward, and a classical error written on the rotation group so the scalar-sign flip goes away.</p>
+
+    <h2>Code and paper</h2>
+    <p>The simulator, the classical controllers, and the training code are at <a href="https://github.com/mcinnisd/stable-sat">github.com/mcinnisd/stable-sat</a>. The paper cites commit 47d2d4e. The source for this page is <a href="StableSat.pdf">Attitude Control of a 6U CubeSat: Reinforcement Learning versus Classical Methods</a> (PDF).</p>
+  </main>
+</body>
+</html>
